@@ -1,0 +1,2222 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>きろくラボ - 学習時間管理アプリ</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, "Segoe UI", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+        }
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+        .nav-active {
+            background-color: #eef2ff;
+            color: #4f46e5;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- トースト通知エリア -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ヘッダー -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+            <!-- ブランド -->
+            <h1 class="text-base font-bold text-slate-900 truncate">きろくラボ</h1>
+
+            <!-- デスクトップナビゲーション -->
+            <nav class="hidden md:flex items-center gap-1" aria-label="メインナビゲーション">
+                <button type="button" data-nav-tab="dashboard" class="nav-btn px-3 py-1.5 rounded-lg text-sm text-slate-600 hover:bg-slate-100 nav-active">
+                    ダッシュボード
+                </button>
+                <button type="button" data-nav-tab="plans" class="nav-btn px-3 py-1.5 rounded-lg text-sm text-slate-600 hover:bg-slate-100">
+                    予定
+                </button>
+                <button type="button" data-nav-tab="subjects" class="nav-btn px-3 py-1.5 rounded-lg text-sm text-slate-600 hover:bg-slate-100">
+                    教科・教材
+                </button>
+                <button type="button" data-nav-tab="logs" class="nav-btn px-3 py-1.5 rounded-lg text-sm text-slate-600 hover:bg-slate-100">
+                    記録一覧
+                </button>
+            </nav>
+
+            <!-- 保存状態＆リセット -->
+            <div class="flex items-center gap-2 shrink-0">
+                <button type="button" id="open-share-modal-btn" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition">
+                    <span>シェア</span>
+                </button>
+                <button type="button" id="open-account-modal-btn" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-200">
+                    <span class="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
+                    <span id="account-badge-text">クラウド同期</span>
+                </button>
+                <button type="button" id="clear-all-btn" class="px-2.5 py-1 rounded-lg text-xs font-medium text-rose-600 bg-rose-50 border border-rose-200">
+                    全消去
+                </button>
+            </div>
+        </div>
+
+        <!-- モバイルナビゲーション -->
+        <div class="flex md:hidden border-t border-slate-100 px-2 py-1.5 gap-1 overflow-x-auto bg-white">
+            <button type="button" data-nav-tab="dashboard" class="nav-btn flex-1 py-2 px-2 rounded-xl text-xs text-center text-slate-600 nav-active whitespace-nowrap">
+                ダッシュボード
+            </button>
+            <button type="button" data-nav-tab="plans" class="nav-btn flex-1 py-2 px-2 rounded-xl text-xs text-center text-slate-600 whitespace-nowrap">
+                予定
+            </button>
+            <button type="button" data-nav-tab="subjects" class="nav-btn flex-1 py-2 px-2 rounded-xl text-xs text-center text-slate-600 whitespace-nowrap">
+                教科・教材
+            </button>
+            <button type="button" data-nav-tab="logs" class="nav-btn flex-1 py-2 px-2 rounded-xl text-xs text-center text-slate-600 whitespace-nowrap">
+                記録一覧
+            </button>
+        </div>
+    </header>
+
+    <!-- メインコンテンツ -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+        <!-- タブ1: ダッシュボード -->
+        <section id="tab-dashboard" class="tab-panel space-y-6">
+            <!-- サマリーカード -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+                    <p class="text-xs font-medium text-slate-500">今日の学習時間</p>
+                    <p id="stat-today" class="text-2xl font-bold text-slate-900 mt-1 tabular-nums">0分</p>
+                </div>
+                <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+                    <p class="text-xs font-medium text-slate-500">直近7日間の合計</p>
+                    <p id="stat-week" class="text-2xl font-bold text-indigo-600 mt-1 tabular-nums">0分</p>
+                </div>
+                <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+                    <p class="text-xs font-medium text-slate-500">累計学習時間</p>
+                    <p id="stat-total" class="text-2xl font-bold text-slate-900 mt-1 tabular-nums">0分</p>
+                </div>
+                <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+                    <p class="text-xs font-medium text-slate-500">登録中の教科 / 教材</p>
+                    <p id="stat-counts" class="text-2xl font-bold text-slate-900 mt-1 tabular-nums">0 / 0</p>
+                </div>
+            </div>
+
+            <!-- タイマー＆手動記録 -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- ストップウォッチタイマー -->
+                <div class="bg-white rounded-xl p-5 border border-slate-200 flex flex-col justify-between space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-sm font-bold text-slate-900">ストップウォッチ計測</h2>
+                        <span id="timer-status-badge" class="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-medium">待機中</span>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="timer-subject" class="block text-xs font-medium text-slate-600 mb-1">教科</label>
+                            <select id="timer-subject" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                <option value="">教科を選択</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="timer-material" class="block text-xs font-medium text-slate-600 mb-1">教材（任意）</label>
+                            <select id="timer-material" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                <option value="">教材なし</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-50 rounded-2xl py-6 px-4 text-center border border-slate-100">
+                        <div id="timer-display" class="text-4xl sm:text-5xl font-bold text-slate-900 tracking-wider tabular-nums">00:00:00</div>
+                    </div>
+
+                    <div>
+                        <label for="timer-memo" class="block text-xs font-medium text-slate-600 mb-1">メモ（任意）</label>
+                        <input id="timer-memo" type="text" placeholder="例：第3章 演習問題、単語暗記など" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <button type="button" id="timer-start-btn" class="flex-1 min-w-[110px] py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition shadow-sm">
+                            開始
+                        </button>
+                        <button type="button" id="timer-pause-btn" disabled class="flex-1 min-w-[110px] py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:bg-slate-200 disabled:text-slate-400 text-white text-sm font-semibold transition">
+                            一時停止
+                        </button>
+                        <button type="button" id="timer-save-btn" class="flex-1 min-w-[130px] py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition shadow-sm">
+                            記録として保存
+                        </button>
+                        <button type="button" id="timer-reset-btn" class="py-2.5 px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium transition">
+                            リセット
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 手動記録フォーム -->
+                <div class="bg-white rounded-xl p-5 border border-slate-200 space-y-4">
+                    <h2 class="text-sm font-bold text-slate-900">学習記録を手動で追加</h2>
+                    <form id="manual-log-form" class="space-y-3">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label for="manual-date" class="block text-xs font-medium text-slate-600 mb-1">日付</label>
+                                <input id="manual-date" type="date" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            </div>
+                            <div>
+                                <label for="manual-subject" class="block text-xs font-medium text-slate-600 mb-1">教科</label>
+                                <select id="manual-subject" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                    <option value="">教科を選択</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div class="sm:col-span-1">
+                                <label for="manual-material" class="block text-xs font-medium text-slate-600 mb-1">教材（任意）</label>
+                                <select id="manual-material" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                    <option value="">教材なし</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="manual-hours" class="block text-xs font-medium text-slate-600 mb-1">時間</label>
+                                <input id="manual-hours" type="number" min="0" max="24" value="0" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            </div>
+                            <div>
+                                <label for="manual-minutes" class="block text-xs font-medium text-slate-600 mb-1">分</label>
+                                <input id="manual-minutes" type="number" min="0" max="59" value="30" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            </div>
+                        </div>
+                        <div>
+                            <label for="manual-memo" class="block text-xs font-medium text-slate-600 mb-1">メモ（任意）</label>
+                            <input id="manual-memo" type="text" placeholder="例：問題集 p.10〜15" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                        <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition">
+                            記録を追加
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- グラフ表示エリア -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="bg-white rounded-xl p-5 border border-slate-200 space-y-3">
+                    <h2 class="text-sm font-bold text-slate-900">直近7日間の学習時間</h2>
+                    <div class="h-64 relative">
+                        <canvas id="daily-chart"></canvas>
+                    </div>
+                </div>
+                <div class="bg-white rounded-xl p-5 border border-slate-200 space-y-3">
+                    <h2 class="text-sm font-bold text-slate-900">教科別の割合</h2>
+                    <div class="h-64 relative">
+                        <canvas id="subject-chart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- タブ2: 予定 -->
+        <section id="tab-plans" class="tab-panel hidden space-y-6">
+            <!-- 今日の予定コーナー -->
+            <div class="bg-white rounded-xl p-5 border-2 border-indigo-200 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <h2 class="text-sm font-bold text-indigo-700">今日の予定</h2>
+                    <span id="today-date-label" class="text-xs font-medium text-slate-500 tabular-nums"></span>
+                </div>
+                <div id="today-plans-list" class="divide-y divide-slate-100"></div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div class="bg-white rounded-xl p-4 border border-slate-200">
+                    <p class="text-xs font-medium text-slate-500">今日の予定</p>
+                    <p id="stat-today-plans" class="text-2xl font-bold text-slate-900 mt-1 tabular-nums">0件</p>
+                </div>
+                <div class="bg-white rounded-xl p-4 border border-slate-200">
+                    <p class="text-xs font-medium text-slate-500">未完了の予定</p>
+                    <p id="stat-pending-plans" class="text-2xl font-bold text-indigo-600 mt-1 tabular-nums">0件</p>
+                </div>
+                <div class="bg-white rounded-xl p-4 border border-slate-200">
+                    <p class="text-xs font-medium text-slate-500">完了済み</p>
+                    <p id="stat-done-plans" class="text-2xl font-bold text-emerald-600 mt-1 tabular-nums">0件</p>
+                </div>
+            </div>
+
+            <!-- カレンダー表示 -->
+            <div class="bg-white rounded-xl p-5 border border-slate-200 space-y-4">
+                <div class="flex items-center justify-between gap-3">
+                    <h2 id="calendar-month-label" class="text-sm font-bold text-slate-900">2026年12月</h2>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" id="cal-prev-btn" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-medium text-slate-700">前月</button>
+                        <button type="button" id="cal-today-btn" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-xs font-medium text-indigo-700">今月</button>
+                        <button type="button" id="cal-next-btn" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-medium text-slate-700">次月</button>
+                    </div>
+                </div>
+                <div class="grid grid-cols-7 gap-1 text-center text-xs font-semibold text-slate-500">
+                    <div class="text-rose-500">日</div>
+                    <div>月</div>
+                    <div>火</div>
+                    <div>水</div>
+                    <div>木</div>
+                    <div>金</div>
+                    <div class="text-indigo-500">土</div>
+                </div>
+                <div id="calendar-grid" class="grid grid-cols-7 gap-1"></div>
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-slate-500">
+                    <span id="selected-date-label">選択中：すべての日付</span>
+                    <button type="button" id="clear-date-filter-btn" class="text-indigo-600 hover:underline font-medium hidden">すべての予定を表示</button>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl p-5 border border-slate-200 space-y-4">
+                <h2 class="text-sm font-bold text-slate-900">学習予定を追加</h2>
+                <form id="plan-form" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+                    <div>
+                        <label for="plan-date" class="block text-xs font-medium text-slate-600 mb-1">予定日</label>
+                        <input id="plan-date" type="date" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    <div>
+                        <label for="plan-subject" class="block text-xs font-medium text-slate-600 mb-1">教科</label>
+                        <select id="plan-subject" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="">教科を選択</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="plan-material" class="block text-xs font-medium text-slate-600 mb-1">教材（任意）</label>
+                        <select id="plan-material" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="">教材なし</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="plan-minutes" class="block text-xs font-medium text-slate-600 mb-1">予定時間（分）</label>
+                        <input id="plan-minutes" type="number" min="5" max="1440" value="30" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    <button type="submit" class="h-10 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition">
+                        予定を追加
+                    </button>
+                    <div class="sm:col-span-2 lg:col-span-5">
+                        <label for="plan-memo" class="block text-xs font-medium text-slate-600 mb-1">内容・メモ（任意）</label>
+                        <input id="plan-memo" type="text" placeholder="例：英単語 1〜100、数学 問題集 p.20〜24" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                </form>
+            </div>
+
+            <div class="bg-white rounded-xl p-5 border border-slate-200 space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <h2 class="text-sm font-bold text-slate-900">予定一覧</h2>
+                    <select id="plan-filter-status" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <option value="all">すべて表示</option>
+                        <option value="pending">未完了のみ</option>
+                        <option value="done">完了済みのみ</option>
+                    </select>
+                </div>
+                <div id="plans-list" class="divide-y divide-slate-100"></div>
+            </div>
+        </section>
+
+        <!-- タブ3: 教科・教材 -->
+        <section id="tab-subjects" class="tab-panel hidden space-y-6">
+            <div class="bg-white rounded-xl p-5 border border-slate-200">
+                <h2 class="text-sm font-bold text-slate-900 mb-3">教科・教材を追加</h2>
+                <form id="subject-material-form" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+                    <div>
+                        <label for="subject-name" class="block text-xs font-medium text-slate-600 mb-1">教科名</label>
+                        <input id="subject-name" type="text" required placeholder="例：数学、英語、情報" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    <div>
+                        <label for="subject-color" class="block text-xs font-medium text-slate-600 mb-1">カラー</label>
+                        <input id="subject-color" type="color" value="#4f46e5" class="h-10 w-full rounded-lg border border-slate-300 cursor-pointer bg-white px-1">
+                    </div>
+                    <div>
+                        <label for="material-name" class="block text-xs font-medium text-slate-600 mb-1">教材名（任意）</label>
+                        <input id="material-name" type="text" placeholder="例：青チャート、英単語ターゲット" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    <button type="submit" class="h-10 px-5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition">
+                        追加する
+                    </button>
+                </form>
+            </div>
+
+            <div id="subjects-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+
+            <div class="bg-white rounded-xl p-5 border border-slate-200 space-y-3">
+                <h2 class="text-sm font-bold text-slate-900">登録済みの教材一覧</h2>
+                <div id="materials-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+            </div>
+        </section>
+
+        <!-- タブ3: 記録一覧 -->
+        <section id="tab-logs" class="tab-panel hidden space-y-6">
+            <div class="bg-white rounded-xl p-5 border border-slate-200 space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <h2 class="text-sm font-bold text-slate-900">学習ログ一覧</h2>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <select id="filter-subject" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="">すべての教科</option>
+                        </select>
+                        <select id="filter-material" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="">すべての教材</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div id="logs-list" class="divide-y divide-slate-100"></div>
+            </div>
+        </section>
+    </main>
+
+    <!-- フッター -->
+    <footer class="bg-white border-t border-slate-200 py-3 mt-10">
+        <div class="max-w-6xl mx-auto px-4 text-center text-xs text-slate-400">
+            きろくラボ
+        </div>
+    </footer>
+
+    <!-- アカウント管理モーダル -->
+    <div id="account-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 p-4">
+        <div class="bg-white rounded-xl border border-slate-200 w-full max-w-md p-5 space-y-4">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <h2 class="text-sm font-bold text-slate-900">きろくラボ専用アカウント</h2>
+                    <p class="text-xs text-slate-500 mt-1">同じアカウントIDでスマホとPCを同期できます。</p>
+                </div>
+                <button type="button" id="close-account-modal-btn" class="text-slate-400 hover:text-slate-600 text-lg leading-none px-1">&times;</button>
+            </div>
+
+            <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 space-y-1">
+                <p class="text-[11px] font-medium text-slate-500">現在のアカウントID</p>
+                <p id="current-account-id-display" class="text-xs font-mono font-semibold text-slate-900 break-all">接続中...</p>
+                <p id="cloud-sync-status" class="text-[11px] text-emerald-600 font-medium">同期準備中</p>
+            </div>
+
+            <!-- Googleログインセクション -->
+            <div class="space-y-2">
+                <button type="button" id="google-login-btn" class="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 text-sm font-semibold flex items-center justify-center gap-2 transition shadow-sm">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
+                        <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
+                        <path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.1.74-2.51 1.18-4.22 1.18-3.25 0-6-2.19-6.98-5.14H1.01v3.14C3.05 21.21 7.24 24 12 24z"/>
+                        <path fill="#FBBC05" d="M5.02 14.03c-.25-.74-.39-1.54-.39-2.36 0-.82.14-1.62.39-2.36V6.17H1.01C.37 7.45 0 8.89 0 11.67c0 2.78.37 4.22 1.01 5.5l4.01-3.14z"/>
+                        <path fill="#EA4335" d="M12 4.75c1.79 0 3.41.62 4.68 1.83l3.51-3.51C18.07 1.19 15.3 0 12 0 7.24 0 3.05 2.79 1.01 6.83l4.01 3.14c.98-2.95 3.73-5.22 6.98-5.22z"/>
+                    </svg>
+                    <span>Googleでログイン</span>
+                </button>
+                <button type="button" id="google-logout-btn" class="hidden w-full py-2 px-4 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition">
+                    Googleアカウントからログアウト
+                </button>
+            </div>
+
+            <div class="relative flex items-center py-1">
+                <div class="flex-grow border-t border-slate-200"></div>
+                <span class="flex-shrink mx-3 text-[11px] text-slate-400 font-medium">または ID とパスワードで同期</span>
+                <div class="flex-grow border-t border-slate-200"></div>
+            </div>
+
+            <form id="switch-account-form" class="space-y-3">
+                <div>
+                    <label for="account-id-input" class="block text-xs font-medium text-slate-600 mb-1">アカウントID（任意の名前・英数字）</label>
+                    <input id="account-id-input" type="text" required placeholder="例：taro-study-2026" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+                <div>
+                    <label for="account-password-input" class="block text-xs font-medium text-slate-600 mb-1">パスワード（4文字以上）</label>
+                    <input id="account-password-input" type="password" required minlength="4" placeholder="パスワードを入力" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="submit" class="flex-1 py-2 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition">
+                        ログイン / 新規作成
+                    </button>
+                    <button type="button" id="copy-account-id-btn" class="py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium transition">
+                        IDをコピー
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- SNSシェアモーダル -->
+    <div id="share-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-xl p-6 space-y-5 my-auto max-h-[92vh] overflow-y-auto">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <h2 class="text-base font-bold text-slate-900">学習記録をSNSでシェア</h2>
+                    <p class="text-xs text-slate-500 mt-1">グラフ付き画像カードをそのままX・インスタ・LINEでシェアできます！</p>
+                </div>
+                <button type="button" id="close-share-modal-btn" class="text-slate-400 hover:text-slate-600 text-2xl leading-none px-1.5 rounded-lg hover:bg-slate-100">&times;</button>
+            </div>
+
+            <!-- 期間切り替えタブ -->
+            <div class="flex items-center gap-1.5 bg-slate-100 p-1.5 rounded-xl">
+                <button type="button" data-share-period="today" class="share-period-btn flex-1 py-2 rounded-lg text-xs font-semibold bg-white text-indigo-600 shadow-sm transition">
+                    今日
+                </button>
+                <button type="button" data-share-period="week" class="share-period-btn flex-1 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">
+                    直近7日間
+                </button>
+                <button type="button" data-share-period="total" class="share-period-btn flex-1 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">
+                    累計
+                </button>
+            </div>
+
+            <!-- プレビューカード（グラフ付き画像生成用キャンバス） -->
+            <div class="rounded-2xl overflow-hidden border border-slate-200 shadow-md bg-slate-100">
+                <canvas id="share-card-canvas" class="w-full h-auto block"></canvas>
+            </div>
+
+            <!-- 画像保存・画像付き共有ボタン -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button type="button" id="share-download-img-btn" class="py-3 px-4 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold transition shadow-sm">
+                    画像を保存 (PNG)
+                </button>
+                <button type="button" id="share-native-img-btn" class="py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition shadow-sm">
+                    画像付きで共有
+                </button>
+            </div>
+
+            <!-- シェア本文プレビュー（編集可能） -->
+            <div>
+                <label for="share-text-area" class="block text-xs font-medium text-slate-600 mb-1.5">投稿テキスト（画像に添える文章）</label>
+                <textarea id="share-text-area" rows="4" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+            </div>
+
+            <!-- SNS・テキスト操作ボタン群（すべて画像付き共有） -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <button type="button" id="share-x-btn" class="py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">
+                    X で画像共有
+                </button>
+                <button type="button" id="share-ig-btn" class="py-2.5 px-3 rounded-xl bg-gradient-to-r from-fuchsia-600 via-pink-600 to-amber-500 hover:opacity-90 text-white text-xs font-semibold transition">
+                    Instagram
+                </button>
+                <button type="button" id="share-line-btn" class="py-2.5 px-3 rounded-xl bg-[#06C755] hover:bg-[#05b34c] text-white text-xs font-semibold transition">
+                    LINEで画像共有
+                </button>
+                <button type="button" id="share-copy-btn" class="py-2.5 px-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-semibold transition">
+                    本文をコピー
+                </button>
+            </div>
+
+            <!-- 画像保存後の共有先ガイド（PCや非対応ブラウザ用） -->
+            <div id="share-picker-guide" class="hidden rounded-xl bg-indigo-50 border border-indigo-200 p-3.5 space-y-2">
+                <p class="text-xs font-bold text-indigo-800">画像を保存しました！共有するSNSを選んでください：</p>
+                <p class="text-[11px] text-indigo-700 leading-relaxed">
+                    下のボタンを押して、保存した画像とコピーされた本文を添付して投稿してください（PCブラウザでは画像を直接SNSアプリに渡せないため、この手順で共有します）。
+                </p>
+                <div class="flex flex-wrap gap-2 pt-1">
+                    <button type="button" id="guide-open-x-btn" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">X を開く</button>
+                    <button type="button" id="guide-open-ig-btn" class="px-3 py-1.5 rounded-lg bg-gradient-to-r from-fuchsia-600 to-pink-600 hover:opacity-90 text-white text-xs font-semibold transition">Instagram を開く</button>
+                    <button type="button" id="guide-open-line-btn" class="px-3 py-1.5 rounded-lg bg-[#06C755] hover:bg-[#05b34c] text-white text-xs font-semibold transition">LINE を開く</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- アプリケーションスクリプト -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const STORAGE_KEYS = {
+            SUBJECTS: 'kiroku_labo_subjects_v1',
+            MATERIALS: 'kiroku_labo_materials_v1',
+            LOGS: 'kiroku_labo_logs_v1',
+            PLANS: 'kiroku_labo_plans_v1',
+            ACCOUNT_ID: 'kiroku_labo_account_id_v1'
+        };
+
+        // クラウド同期用変数
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'kiroku-labo-default';
+        let db = null;
+        let auth = null;
+        let cloudUser = null;
+        let currentAccountId = '';
+        let currentPasswordHash = '';
+        let unsubscribeCloud = null;
+        let isApplyingRemoteUpdate = false;
+
+        // アプリ状態
+        let subjects = [];
+        let materials = [];
+        let logs = [];
+        let plans = [];
+
+        // カレンダー状態
+        let calendarYear = new Date().getFullYear();
+        let calendarMonth = new Date().getMonth();
+        let selectedCalendarDate = '';
+        // グラフインスタンス
+        let dailyChartInstance = null;
+        let subjectChartInstance = null;
+
+        // タイマー状態
+        let timerInterval = null;
+        let timerElapsedSeconds = 0;
+        let timerIsRunning = false;
+        let timerLastTickMs = null;
+
+        // シェアモーダル状態
+        let currentSharePeriod = 'today';
+
+        // --- ユーティリティ関数 ---
+
+        function safeGetEl(id) {
+            return document.getElementById(id);
+        }
+
+        function generateId(prefix = 'id') {
+            return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+        }
+
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function getTodayStr(offsetDays = 0) {
+            const d = new Date();
+            d.setDate(d.getDate() + offsetDays);
+            const year = d.getFullYear();
+            const month = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        /**
+         * 分を「〇時間〇分」または「〇分」に整形
+         */
+        function formatDurationMinutes(totalMinutes) {
+            const mins = Math.max(0, Math.round(Number(totalMinutes) || 0));
+            const h = Math.floor(mins / 60);
+            const m = mins % 60;
+            if (h > 0) {
+                return `${h}時間${m}分`;
+            }
+            return `${m}分`;
+        }
+
+        /**
+         * 秒を HH:MM:SS に整形
+         */
+        function formatSecondsHMS(totalSeconds) {
+            const sec = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+            const h = String(Math.floor(sec / 3600)).padStart(2, '0');
+            const m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
+            const s = String(sec % 60).padStart(2, '0');
+            return `${h}:${m}:${s}`;
+        }
+
+        /**
+         * トースト通知を安全に表示する
+         */
+        function showToast(message, type = 'info') {
+            try {
+                const container = safeGetEl('toast-container');
+                if (!container) {
+                    console.log(`[${type}] ${message}`);
+                    return;
+                }
+                const toast = document.createElement('div');
+                const colorClass = type === 'error'
+                    ? 'bg-rose-600 text-white'
+                    : type === 'success'
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-slate-800 text-white';
+                toast.className = `${colorClass} px-4 py-2.5 rounded-xl shadow-lg text-sm font-medium transition-opacity duration-300`;
+                toast.textContent = message;
+                container.appendChild(toast);
+
+                setTimeout(() => {
+                    toast.style.opacity = '0';
+                    setTimeout(() => toast.remove(), 300);
+                }, 2600);
+            } catch (e) {
+                console.error('トースト表示エラー:', e);
+            }
+        }
+
+        // --- データ永続化 (ローカルブラウザ保存) ---
+
+        function loadLocalData() {
+            try {
+                const rawSubjects = localStorage.getItem(STORAGE_KEYS.SUBJECTS);
+                const rawMaterials = localStorage.getItem(STORAGE_KEYS.MATERIALS);
+                const rawLogs = localStorage.getItem(STORAGE_KEYS.LOGS);
+                const rawPlans = localStorage.getItem(STORAGE_KEYS.PLANS);
+
+                subjects = rawSubjects ? JSON.parse(rawSubjects) : [];
+                materials = rawMaterials ? JSON.parse(rawMaterials) : [];
+                logs = rawLogs ? JSON.parse(rawLogs) : [];
+                plans = rawPlans ? JSON.parse(rawPlans) : [];
+
+                if (!Array.isArray(subjects)) subjects = [];
+                if (!Array.isArray(materials)) materials = [];
+                if (!Array.isArray(logs)) logs = [];
+                if (!Array.isArray(plans)) plans = [];
+            } catch (e) {
+                console.error('ローカルデータの読み込みに失敗:', e);
+                subjects = [];
+                materials = [];
+                logs = [];
+                plans = [];
+                showToast('保存データの読み込みに失敗したため初期状態で起動しました', 'error');
+            }
+        }
+
+        function saveLocalData() {
+            try {
+                localStorage.setItem(STORAGE_KEYS.SUBJECTS, JSON.stringify(subjects));
+                localStorage.setItem(STORAGE_KEYS.MATERIALS, JSON.stringify(materials));
+                localStorage.setItem(STORAGE_KEYS.LOGS, JSON.stringify(logs));
+                localStorage.setItem(STORAGE_KEYS.PLANS, JSON.stringify(plans));
+            } catch (e) {
+                console.error('ローカルデータの保存に失敗:', e);
+                showToast('ブラウザへの保存に失敗しました', 'error');
+            }
+        }
+
+        function saveData() {
+            saveLocalData();
+            saveCloudData();
+        }
+
+        function setCloudStatusText(text, isError = false) {
+            const statusEl = safeGetEl('cloud-sync-status');
+            if (statusEl) {
+                statusEl.textContent = text;
+                statusEl.className = isError
+                    ? 'text-[11px] text-rose-600 font-medium'
+                    : 'text-[11px] text-emerald-600 font-medium';
+            }
+            const badgeEl = safeGetEl('account-badge-text');
+            if (badgeEl) {
+                if (!db || !cloudUser) {
+                    badgeEl.textContent = 'ローカル保存';
+                } else if (currentAccountId) {
+                    badgeEl.textContent = currentAccountId.length > 12
+                        ? `${currentAccountId.slice(0, 12)}…`
+                        : currentAccountId;
+                }
+            }
+        }
+
+        function getSyncDocRef() {
+            if (!db || !currentAccountId) return null;
+            return doc(db, 'artifacts', appId, 'public', 'data', 'kiroku_accounts', currentAccountId);
+        }
+
+        async function hashPassword(password) {
+            const encoder = new TextEncoder();
+            const data = encoder.encode(String(password));
+            const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+            return Array.from(new Uint8Array(hashBuffer))
+                .map((b) => b.toString(16).padStart(2, '0'))
+                .join('');
+        }
+
+        async function saveCloudData() {
+            if (!cloudUser || !db || isApplyingRemoteUpdate) return;
+            const docRef = getSyncDocRef();
+            if (!docRef) return;
+            try {
+                const payload = {
+                    subjects,
+                    materials,
+                    logs,
+                    plans,
+                    updatedAt: new Date().toISOString()
+                };
+                if (currentPasswordHash) {
+                    payload.passwordHash = currentPasswordHash;
+                }
+                await setDoc(docRef, payload, { merge: true });
+                setCloudStatusText('クラウド同期済み');
+            } catch (e) {
+                console.error('クラウド保存エラー:', e);
+                setCloudStatusText('クラウド同期エラー', true);
+            }
+        }
+
+        function subscribeCloudData() {
+            if (unsubscribeCloud) {
+                unsubscribeCloud();
+                unsubscribeCloud = null;
+            }
+            if (!cloudUser || !db || !currentAccountId) return;
+            const docRef = getSyncDocRef();
+            if (!docRef) return;
+
+            setCloudStatusText('同期中...');
+            unsubscribeCloud = onSnapshot(docRef, (snap) => {
+                if (!snap.exists()) {
+                    saveCloudData();
+                    return;
+                }
+                const data = snap.data() || {};
+                if (data.passwordHash && currentPasswordHash && data.passwordHash !== currentPasswordHash) {
+                    setCloudStatusText('パスワード不一致', true);
+                    return;
+                }
+                if (data.passwordHash && !currentPasswordHash) {
+                    currentPasswordHash = data.passwordHash;
+                }
+                isApplyingRemoteUpdate = true;
+                try {
+                    if (Array.isArray(data.subjects)) subjects = data.subjects;
+                    if (Array.isArray(data.materials)) materials = data.materials;
+                    if (Array.isArray(data.logs)) logs = data.logs;
+                    if (Array.isArray(data.plans)) plans = data.plans;
+                    saveLocalData();
+                    refreshAll();
+                    setCloudStatusText('クラウド同期済み');
+                } finally {
+                    isApplyingRemoteUpdate = false;
+                }
+            }, (err) => {
+                console.error('クラウド監視エラー:', err);
+                setCloudStatusText('クラウド同期エラー', true);
+            });
+        }
+
+        function updateAccountUI() {
+            const displayEl = safeGetEl('current-account-id-display');
+            const isGoogleUser = cloudUser && !cloudUser.isAnonymous;
+            if (displayEl) {
+                displayEl.textContent = isGoogleUser
+                    ? (cloudUser.displayName || cloudUser.email || currentAccountId)
+                    : (currentAccountId || '未設定');
+            }
+            const inputEl = safeGetEl('account-id-input');
+            if (inputEl && !isGoogleUser) {
+                inputEl.value = currentAccountId || '';
+            }
+            const badgeEl = safeGetEl('account-badge-text');
+            if (badgeEl) {
+                if (isGoogleUser) {
+                    const label = cloudUser.displayName || cloudUser.email || 'Google';
+                    badgeEl.textContent = label.length > 10 ? `${label.slice(0, 10)}…` : label;
+                } else if (currentAccountId) {
+                    badgeEl.textContent = currentAccountId.length > 12
+                        ? `${currentAccountId.slice(0, 12)}…`
+                        : currentAccountId;
+                }
+            }
+            const loginBtn = safeGetEl('google-login-btn');
+            const logoutBtn = safeGetEl('google-logout-btn');
+            if (loginBtn) loginBtn.classList.toggle('hidden', !!isGoogleUser);
+            if (logoutBtn) logoutBtn.classList.toggle('hidden', !isGoogleUser);
+        }
+
+        async function initCloudAuth() {
+            try {
+                const firebaseConfig = (typeof __firebase_config !== 'undefined')
+                    ? JSON.parse(__firebase_config)
+                    : {
+                        apiKey: "AIzaSyCBxx4fQ8YeJf6OtN6FmCqBZelIcYisw6M",
+                        authDomain: "kirokurabo.firebaseapp.com",
+                        projectId: "kirokurabo",
+                        storageBucket: "kirokurabo.firebasestorage.app",
+                        messagingSenderId: "610488247928",
+                        appId: "1:610488247928:web:d027dcfaed2826e35b6f8d",
+                        measurementId: "G-9YT3Y54XB0"
+                    };
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                onAuthStateChanged(auth, async (user) => {
+                    if (user) {
+                        cloudUser = user;
+                        if (!user.isAnonymous) {
+                            currentAccountId = `google_${user.uid}`;
+                            currentPasswordHash = '';
+                        } else {
+                            const savedAccountId = localStorage.getItem(STORAGE_KEYS.ACCOUNT_ID);
+                            currentAccountId = savedAccountId || user.uid;
+                        }
+                        localStorage.setItem(STORAGE_KEYS.ACCOUNT_ID, currentAccountId);
+                        updateAccountUI();
+                        subscribeCloudData();
+                    } else {
+                        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                            await signInWithCustomToken(auth, __initial_auth_token);
+                        } else {
+                            await signInAnonymously(auth);
+                        }
+                    }
+                });
+            } catch (e) {
+                console.error('クラウド初期化エラー:', e);
+                setCloudStatusText('ローカル保存モードで動作中', true);
+            }
+        }
+
+        // --- 画面描画・更新処理 ---
+
+        function switchMainTab(tabName) {
+            const validTabs = ['dashboard', 'plans', 'subjects', 'logs'];
+            const nextTab = validTabs.includes(tabName) ? tabName : 'dashboard';
+
+            document.querySelectorAll('.tab-panel').forEach((panel) => {
+                panel.classList.toggle('hidden', panel.id !== `tab-${nextTab}`);
+            });
+
+            document.querySelectorAll('.nav-btn').forEach((btn) => {
+                const isActive = btn.dataset.navTab === nextTab;
+                btn.classList.toggle('nav-active', isActive);
+            });
+
+            if (nextTab === 'dashboard') {
+                renderCharts();
+            }
+        }
+
+        function populateSelectOptions() {
+            const subjectSelectIds = ['timer-subject', 'manual-subject', 'filter-subject', 'plan-subject'];
+            subjectSelectIds.forEach((id) => {
+                const el = safeGetEl(id);
+                if (!el) return;
+                const currentVal = el.value;
+                const defaultLabel = id === 'filter-subject' ? 'すべての教科' : '教科を選択';
+                el.innerHTML = `<option value="">${defaultLabel}</option>` + subjects.map((s) =>
+                    `<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)}</option>`
+                ).join('');
+                if (subjects.some((s) => s.id === currentVal)) {
+                    el.value = currentVal;
+                }
+            });
+
+            populateMaterialSelects();
+        }
+
+        function populateMaterialSelects() {
+            const pairs = [
+                { selectId: 'timer-material', subjectSelectId: 'timer-subject', allLabel: '教材なし' },
+                { selectId: 'manual-material', subjectSelectId: 'manual-subject', allLabel: '教材なし' },
+                { selectId: 'filter-material', subjectSelectId: 'filter-subject', allLabel: 'すべての教材' },
+                { selectId: 'plan-material', subjectSelectId: 'plan-subject', allLabel: '教材なし' }
+            ];
+
+            pairs.forEach(({ selectId, subjectSelectId, allLabel }) => {
+                const matEl = safeGetEl(selectId);
+                const subEl = safeGetEl(subjectSelectId);
+                if (!matEl) return;
+
+                const selectedSubjectId = subEl ? subEl.value : '';
+                const prevVal = matEl.value;
+                const filteredMaterials = selectedSubjectId
+                    ? materials.filter((m) => m.subjectId === selectedSubjectId)
+                    : materials;
+
+                matEl.innerHTML = `<option value="">${allLabel}</option>` + filteredMaterials.map((m) =>
+                    `<option value="${escapeHtml(m.id)}">${escapeHtml(m.name)}</option>`
+                ).join('');
+
+                if (filteredMaterials.some((m) => m.id === prevVal)) {
+                    matEl.value = prevVal;
+                }
+            });
+        }
+
+        function updateStats() {
+            const todayStr = getTodayStr(0);
+            const past7Days = new Set();
+            for (let i = 0; i < 7; i++) {
+                past7Days.add(getTodayStr(-i));
+            }
+
+            let todayMinutes = 0;
+            let weekMinutes = 0;
+            let totalMinutes = 0;
+
+            logs.forEach((log) => {
+                const mins = Number(log.minutes) || 0;
+                totalMinutes += mins;
+                if (log.date === todayStr) {
+                    todayMinutes += mins;
+                }
+                if (past7Days.has(log.date)) {
+                    weekMinutes += mins;
+                }
+            });
+
+            const todayEl = safeGetEl('stat-today');
+            const weekEl = safeGetEl('stat-week');
+            const totalEl = safeGetEl('stat-total');
+            const countsEl = safeGetEl('stat-counts');
+
+            if (todayEl) todayEl.textContent = formatDurationMinutes(todayMinutes);
+            if (weekEl) weekEl.textContent = formatDurationMinutes(weekMinutes);
+            if (totalEl) totalEl.textContent = formatDurationMinutes(totalMinutes);
+            if (countsEl) countsEl.textContent = `${subjects.length} / ${materials.length}`;
+        }
+
+        function renderSubjects() {
+            const container = safeGetEl('subjects-list');
+            if (!container) return;
+
+            if (subjects.length === 0) {
+                container.innerHTML = `
+                    <div class="col-span-full bg-white rounded-2xl p-8 border border-dashed border-slate-300 text-center text-sm text-slate-500">
+                        まだ教科が登録されていません。上のフォームから教科を追加してください。
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = subjects.map((sub) => {
+                const subMinutes = logs
+                    .filter((l) => l.subjectId === sub.id)
+                    .reduce((acc, l) => acc + (Number(l.minutes) || 0), 0);
+                const subMaterialCount = materials.filter((m) => m.subjectId === sub.id).length;
+
+                return `
+                    <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex items-start justify-between gap-3">
+                        <div class="space-y-1.5 min-w-0">
+                            <div class="flex items-center gap-2">
+                                <span class="w-3.5 h-3.5 rounded-full shrink-0" style="background-color: ${escapeHtml(sub.color || '#4f46e5')}"></span>
+                                <h3 class="font-bold text-slate-900 truncate">${escapeHtml(sub.name)}</h3>
+                            </div>
+                            <p class="text-sm font-semibold text-indigo-600 tabular-nums">${formatDurationMinutes(subMinutes)}</p>
+                            <p class="text-xs text-slate-500">登録教材：${subMaterialCount}件</p>
+                        </div>
+                        <button type="button" data-delete-subject="${escapeHtml(sub.id)}" class="text-xs text-slate-400 hover:text-rose-600 px-2 py-1 rounded-lg hover:bg-rose-50 transition">
+                            削除
+                        </button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderMaterials() {
+            const container = safeGetEl('materials-list');
+            if (!container) return;
+
+            if (materials.length === 0) {
+                container.innerHTML = `
+                    <div class="col-span-full bg-white rounded-2xl p-8 border border-dashed border-slate-300 text-center text-sm text-slate-500">
+                        まだ教材が登録されていません。教科を選んで教材を追加してください。
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = materials.map((mat) => {
+                const sub = subjects.find((s) => s.id === mat.subjectId);
+                const matMinutes = logs
+                    .filter((l) => l.materialId === mat.id)
+                    .reduce((acc, l) => acc + (Number(l.minutes) || 0), 0);
+
+                return `
+                    <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex items-start justify-between gap-3">
+                        <div class="space-y-1.5 min-w-0">
+                            <span class="inline-block text-xs font-medium px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                                ${escapeHtml(sub ? sub.name : '未分類教科')}
+                            </span>
+                            <h3 class="font-bold text-slate-900 truncate">${escapeHtml(mat.name)}</h3>
+                            <p class="text-sm font-semibold text-indigo-600 tabular-nums">${formatDurationMinutes(matMinutes)}</p>
+                        </div>
+                        <button type="button" data-delete-material="${escapeHtml(mat.id)}" class="text-xs text-slate-400 hover:text-rose-600 px-2 py-1 rounded-lg hover:bg-rose-50 transition">
+                            削除
+                        </button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderLogs() {
+            const container = safeGetEl('logs-list');
+            if (!container) return;
+
+            const filterSubId = safeGetEl('filter-subject')?.value || '';
+            const filterMatId = safeGetEl('filter-material')?.value || '';
+
+            const filtered = logs
+                .filter((log) => {
+                    if (filterSubId && log.subjectId !== filterSubId) return false;
+                    if (filterMatId && log.materialId !== filterMatId) return false;
+                    return true;
+                })
+                .sort((a, b) => {
+                    if (a.date !== b.date) return b.date.localeCompare(a.date);
+                    return String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
+                });
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="py-10 text-center text-sm text-slate-500">
+                        該当する学習記録がありません。
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = filtered.map((log) => {
+                const sub = subjects.find((s) => s.id === log.subjectId);
+                const mat = materials.find((m) => m.id === log.materialId);
+
+                return `
+                    <div class="py-3.5 flex items-center justify-between gap-4">
+                        <div class="min-w-0 space-y-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-xs font-medium text-slate-500 tabular-nums">${escapeHtml(log.date)}</span>
+                                <span class="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700">
+                                    <span class="w-2 h-2 rounded-full" style="background-color: ${escapeHtml(sub?.color || '#4f46e5')}"></span>
+                                    ${escapeHtml(sub ? sub.name : '教科なし')}
+                                </span>
+                                ${mat ? `<span class="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">${escapeHtml(mat.name)}</span>` : ''}
+                            </div>
+                            ${log.memo ? `<p class="text-sm text-slate-700 break-words">${escapeHtml(log.memo)}</p>` : ''}
+                        </div>
+                        <div class="flex items-center gap-3 shrink-0">
+                            <span class="text-sm font-bold text-slate-900 tabular-nums">${formatDurationMinutes(log.minutes)}</span>
+                            <button type="button" data-delete-log="${escapeHtml(log.id)}" class="text-xs text-slate-400 hover:text-rose-600 px-2 py-1 rounded-lg hover:bg-rose-50 transition">
+                                削除
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderCharts() {
+            if (typeof Chart === 'undefined') return;
+
+            const dailyCanvas = safeGetEl('daily-chart');
+            const subjectCanvas = safeGetEl('subject-chart');
+            if (!dailyCanvas || !subjectCanvas) return;
+
+            // 直近7日間のラベルと集計
+            const labels = [];
+            const dayTotals = [];
+            for (let i = 6; i >= 0; i--) {
+                const dateStr = getTodayStr(-i);
+                labels.push(dateStr.slice(5));
+                const sum = logs
+                    .filter((l) => l.date === dateStr)
+                    .reduce((acc, l) => acc + (Number(l.minutes) || 0), 0);
+                dayTotals.push(sum);
+            }
+
+            if (dailyChartInstance) {
+                dailyChartInstance.destroy();
+            }
+            dailyChartInstance = new Chart(dailyCanvas.getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels,
+                    datasets: [{
+                        label: '学習時間（分）',
+                        data: dayTotals,
+                        backgroundColor: '#4f46e5',
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: { precision: 0 }
+                        }
+                    }
+                }
+            });
+
+            // 教科別の合計時間集計
+            const subjectLabels = [];
+            const subjectTotals = [];
+            const subjectColors = [];
+            subjects.forEach((sub) => {
+                const sum = logs
+                    .filter((l) => l.subjectId === sub.id)
+                    .reduce((acc, l) => acc + (Number(l.minutes) || 0), 0);
+                if (sum > 0) {
+                    subjectLabels.push(sub.name);
+                    subjectTotals.push(sum);
+                    subjectColors.push(sub.color || '#4f46e5');
+                }
+            });
+
+            if (subjectChartInstance) {
+                subjectChartInstance.destroy();
+            }
+            subjectChartInstance = new Chart(subjectCanvas.getContext('2d'), {
+                type: 'doughnut',
+                data: {
+                    labels: subjectLabels.length ? subjectLabels : ['データなし'],
+                    datasets: [{
+                        data: subjectTotals.length ? subjectTotals : [1],
+                        backgroundColor: subjectColors.length ? subjectColors : ['#e2e8f0'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { boxWidth: 12, font: { size: 11 } }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderPlans() {
+            const today = getTodayStr(0);
+            const todayPlans = plans.filter((p) => p.date === today);
+            const todayEl = safeGetEl('stat-today-plans');
+            const pendingEl = safeGetEl('stat-pending-plans');
+            const doneEl = safeGetEl('stat-done-plans');
+            if (todayEl) todayEl.textContent = `${todayPlans.length}件`;
+            if (pendingEl) pendingEl.textContent = `${plans.filter((p) => !p.done).length}件`;
+            if (doneEl) doneEl.textContent = `${plans.filter((p) => p.done).length}件`;
+
+            const todayDateLabelEl = safeGetEl('today-date-label');
+            if (todayDateLabelEl) todayDateLabelEl.textContent = today;
+
+            const todayContainer = safeGetEl('today-plans-list');
+            if (todayContainer) {
+                if (todayPlans.length === 0) {
+                    todayContainer.innerHTML = `<div class="py-4 text-center text-xs text-slate-500">今日の予定はありません。</div>`;
+                } else {
+                    todayContainer.innerHTML = todayPlans.map((plan) => {
+                        const sub = subjects.find((s) => s.id === plan.subjectId);
+                        const mat = materials.find((m) => m.id === plan.materialId);
+                        const doneClass = plan.done ? 'opacity-60' : '';
+                        return `
+                            <div class="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${doneClass}">
+                                <div class="min-w-0 space-y-1">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span class="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700">
+                                            <span class="w-2 h-2 rounded-full" style="background-color: ${escapeHtml(sub?.color || '#4f46e5')}"></span>
+                                            ${escapeHtml(sub ? sub.name : '教科なし')}
+                                        </span>
+                                        ${mat ? `<span class="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">${escapeHtml(mat.name)}</span>` : ''}
+                                        <span class="text-xs font-semibold text-slate-700 tabular-nums">${Number(plan.minutes) || 0}分</span>
+                                    </div>
+                                    ${plan.memo ? `<p class="text-sm text-slate-700 break-words ${plan.done ? 'line-through' : ''}">${escapeHtml(plan.memo)}</p>` : ''}
+                                </div>
+                                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                                    <button type="button" data-toggle-plan="${escapeHtml(plan.id)}" class="text-xs px-2.5 py-1 rounded-lg font-medium border transition ${plan.done ? 'bg-slate-100 text-slate-700 border-slate-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'}">
+                                        ${plan.done ? '未完了に戻す' : '完了'}
+                                    </button>
+                                    ${!plan.logged ? `
+                                        <button type="button" data-log-plan="${escapeHtml(plan.id)}" class="text-xs px-2.5 py-1 rounded-lg font-medium bg-indigo-600 hover:bg-indigo-700 text-white transition">
+                                            記録する
+                                        </button>
+                                    ` : `<span class="text-xs px-2 py-1 rounded-lg bg-slate-100 text-slate-500 font-medium">記録済み</span>`}
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+                }
+            }
+
+            renderCalendar();
+
+            const container = safeGetEl('plans-list');
+            if (!container) return;
+
+            const filterStatus = safeGetEl('plan-filter-status')?.value || 'all';
+            const filtered = plans
+                .filter((p) => {
+                    if (selectedCalendarDate && p.date !== selectedCalendarDate) return false;
+                    if (filterStatus === 'pending') return !p.done;
+                    if (filterStatus === 'done') return p.done;
+                    return true;
+                })
+                .sort((a, b) => a.date.localeCompare(b.date));
+
+            if (filtered.length === 0) {
+                container.innerHTML = `<div class="py-10 text-center text-sm text-slate-500">表示できる予定がありません。</div>`;
+                return;
+            }
+
+            container.innerHTML = filtered.map((plan) => {
+                const sub = subjects.find((s) => s.id === plan.subjectId);
+                const mat = materials.find((m) => m.id === plan.materialId);
+                const doneClass = plan.done ? 'opacity-60' : '';
+
+                return `
+                    <div class="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${doneClass}">
+                        <div class="min-w-0 space-y-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-xs font-medium text-slate-500 tabular-nums">${escapeHtml(plan.date)}</span>
+                                <span class="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700">
+                                    <span class="w-2 h-2 rounded-full" style="background-color: ${escapeHtml(sub?.color || '#4f46e5')}"></span>
+                                    ${escapeHtml(sub ? sub.name : '教科なし')}
+                                </span>
+                                ${mat ? `<span class="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">${escapeHtml(mat.name)}</span>` : ''}
+                                <span class="text-xs font-semibold text-slate-700 tabular-nums">${Number(plan.minutes) || 0}分</span>
+                            </div>
+                            ${plan.memo ? `<p class="text-sm text-slate-700 break-words ${plan.done ? 'line-through' : ''}">${escapeHtml(plan.memo)}</p>` : ''}
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2 shrink-0">
+                            <button type="button" data-toggle-plan="${escapeHtml(plan.id)}" class="text-xs px-2.5 py-1.5 rounded-lg font-medium border transition ${plan.done ? 'bg-slate-100 text-slate-700 border-slate-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'}">
+                                ${plan.done ? '未完了に戻す' : '完了にする'}
+                            </button>
+                            ${!plan.logged ? `
+                                <button type="button" data-log-plan="${escapeHtml(plan.id)}" class="text-xs px-2.5 py-1.5 rounded-lg font-medium bg-indigo-600 hover:bg-indigo-700 text-white transition">
+                                    きろくラボへ記録
+                                </button>
+                            ` : `<span class="text-xs px-2.5 py-1 rounded-lg bg-slate-100 text-slate-500 font-medium">記録済み</span>`}
+                            <button type="button" data-delete-plan="${escapeHtml(plan.id)}" class="text-xs px-2 py-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">
+                                削除
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderCalendar() {
+            const gridEl = safeGetEl('calendar-grid');
+            const labelEl = safeGetEl('calendar-month-label');
+            const selectedLabelEl = safeGetEl('selected-date-label');
+            const clearBtn = safeGetEl('clear-date-filter-btn');
+            if (!gridEl || !labelEl) return;
+
+            labelEl.textContent = `${calendarYear}年${calendarMonth + 1}月`;
+
+            if (selectedLabelEl) {
+                selectedLabelEl.textContent = selectedCalendarDate
+                    ? `選択中：${selectedCalendarDate}`
+                    : '日付をクリックするとその日の予定を絞り込めます';
+            }
+            if (clearBtn) {
+                clearBtn.classList.toggle('hidden', !selectedCalendarDate);
+            }
+
+            const firstDay = new Date(calendarYear, calendarMonth, 1).getDay();
+            const daysInMonth = new Date(calendarYear, calendarMonth + 1, 0).getDate();
+            const todayStr = getTodayStr(0);
+
+            let html = '';
+            for (let i = 0; i < firstDay; i++) {
+                html += `<div class="min-h-[54px] rounded-lg bg-slate-50/60"></div>`;
+            }
+
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dateStr = `${calendarYear}-${String(calendarMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                const dayPlans = plans.filter((p) => p.date === dateStr);
+                const isToday = dateStr === todayStr;
+                const isSelected = dateStr === selectedCalendarDate;
+
+                const baseClass = isSelected
+                    ? 'bg-indigo-600 text-white border-indigo-600'
+                    : isToday
+                        ? 'bg-indigo-50 text-indigo-700 border-indigo-300'
+                        : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200';
+
+                const dotsHtml = dayPlans.slice(0, 3).map((p) => {
+                    const sub = subjects.find((s) => s.id === p.subjectId);
+                    const dotColor = isSelected ? '#ffffff' : (p.done ? '#10b981' : (sub?.color || '#4f46e5'));
+                    return `<span class="w-1.5 h-1.5 rounded-full" style="background-color: ${escapeHtml(dotColor)}"></span>`;
+                }).join('');
+
+                html += `
+                    <button type="button" data-cal-date="${dateStr}" class="min-h-[54px] p-1.5 rounded-lg border text-left flex flex-col justify-between transition ${baseClass}">
+                        <span class="text-xs font-semibold tabular-nums">${day}</span>
+                        <div class="flex items-center justify-between gap-1">
+                            <div class="flex items-center gap-0.5 flex-wrap">${dotsHtml}</div>
+                            ${dayPlans.length > 0 ? `<span class="text-[10px] font-medium tabular-nums">${dayPlans.length}</span>` : ''}
+                        </div>
+                    </button>
+                `;
+            }
+
+            gridEl.innerHTML = html;
+        }
+
+        function refreshAll() {
+            populateSelectOptions();
+            updateStats();
+            renderPlans();
+            renderSubjects();
+            renderMaterials();
+            renderLogs();
+            renderCharts();
+        }
+
+        // --- SNSシェア用テキスト生成 ---
+
+        function buildShareContent(period = 'today') {
+            const todayStr = getTodayStr(0);
+            const past7Days = new Set();
+            for (let i = 0; i < 7; i++) {
+                past7Days.add(getTodayStr(-i));
+            }
+
+            let targetLogs = logs;
+            let title = '累計の学習記録';
+            let heading = 'これまでの累計学習時間';
+
+            if (period === 'today') {
+                targetLogs = logs.filter((l) => l.date === todayStr);
+                title = '今日の学習記録';
+                heading = `今日（${todayStr}）の学習時間`;
+            } else if (period === 'week') {
+                targetLogs = logs.filter((l) => past7Days.has(l.date));
+                title = '直近7日間の学習記録';
+                heading = '直近7日間の学習時間';
+            }
+
+            const totalMinutes = targetLogs.reduce((acc, l) => acc + (Number(l.minutes) || 0), 0);
+            const bySubject = new Map();
+            targetLogs.forEach((l) => {
+                const sub = subjects.find((s) => s.id === l.subjectId);
+                const name = sub ? sub.name : 'その他';
+                const color = sub ? (sub.color || '#4f46e5') : '#94a3b8';
+                const prev = bySubject.get(name) || { minutes: 0, color };
+                bySubject.set(name, { minutes: prev.minutes + (Number(l.minutes) || 0), color });
+            });
+
+            const sortedEntries = Array.from(bySubject.entries())
+                .map(([name, info]) => ({ name, minutes: info.minutes, color: info.color }))
+                .sort((a, b) => b.minutes - a.minutes);
+            const breakdownText = sortedEntries.length > 0
+                ? sortedEntries.map((item) => `${item.name}: ${formatDurationMinutes(item.minutes)}`).join(' / ')
+                : 'まだ記録がありません';
+
+            const timeLabel = formatDurationMinutes(totalMinutes);
+            const appUrl = 'https://kmna6a.github.io/kiroku-app/';
+            const text = sortedEntries.length > 0
+                ? `📚 ${heading}：${timeLabel}\n${breakdownText}\n\n#きろくラボ #勉強記録\n${appUrl}`
+                : `📚 ${heading}：${timeLabel}\nこれから学習を始めます！\n\n#きろくラボ #勉強記録\n${appUrl}`;
+
+            return { title, heading, totalMinutes, timeLabel, sortedEntries, breakdownText, text };
+        }
+
+        function drawShareCardCanvas(data) {
+            const canvas = safeGetEl('share-card-canvas');
+            if (!canvas) return;
+
+            const width = 1080;
+            const height = 600;
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return;
+
+            // 背景グラデーション
+            const grad = ctx.createLinearGradient(0, 0, width, height);
+            grad.addColorStop(0, '#4f46e5');
+            grad.addColorStop(0.6, '#6366f1');
+            grad.addColorStop(1, '#7c3aed');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, width, height);
+
+            // 装飾サークル
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+            ctx.beginPath();
+            ctx.arc(980, 90, 220, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(100, 560, 180, 0, Math.PI * 2);
+            ctx.fill();
+
+            // ヘッダーラベル
+            ctx.fillStyle = '#e0e7ff';
+            ctx.font = 'bold 30px "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif';
+            ctx.textAlign = 'left';
+            ctx.fillText(data.title, 64, 86);
+
+            ctx.textAlign = 'right';
+            ctx.font = 'bold 28px monospace';
+            ctx.fillText('きろくラボ', width - 64, 86);
+
+            // メイン合計時間
+            ctx.textAlign = 'left';
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 88px "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif';
+            ctx.fillText(data.timeLabel, 64, 210);
+
+            // 下部白いカード背景
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+            const cardX = 56;
+            const cardY = 260;
+            const cardW = width - 112;
+            const cardH = 285;
+            const radius = 28;
+            ctx.beginPath();
+            ctx.moveTo(cardX + radius, cardY);
+            ctx.arcTo(cardX + cardW, cardY, cardX + cardW, cardY + cardH, radius);
+            ctx.arcTo(cardX + cardW, cardY + cardH, cardX, cardY + cardH, radius);
+            ctx.arcTo(cardX, cardY + cardH, cardX, cardY, radius);
+            ctx.arcTo(cardX, cardY, cardX + cardW, cardY, radius);
+            ctx.closePath();
+            ctx.fill();
+
+            // 教科別ドーナツグラフ
+            const centerX = cardX + 145;
+            const centerY = cardY + cardH / 2;
+            const outerR = 96;
+            const innerR = 54;
+
+            if (data.sortedEntries.length === 0 || data.totalMinutes <= 0) {
+                ctx.fillStyle = '#e2e8f0';
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, outerR, 0, Math.PI * 2);
+                ctx.fill();
+            } else {
+                let startAngle = -Math.PI / 2;
+                data.sortedEntries.forEach((entry) => {
+                    const sliceAngle = (entry.minutes / data.totalMinutes) * Math.PI * 2;
+                    ctx.fillStyle = entry.color;
+                    ctx.beginPath();
+                    ctx.moveTo(centerX, centerY);
+                    ctx.arc(centerX, centerY, outerR, startAngle, startAngle + sliceAngle);
+                    ctx.closePath();
+                    ctx.fill();
+                    startAngle += sliceAngle;
+                });
+            }
+
+            // ドーナツの穴
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, innerR, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#334155';
+            ctx.textAlign = 'center';
+            ctx.font = 'bold 24px "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif';
+            ctx.fillText('教科別', centerX, centerY + 8);
+
+            // 右側リスト（上位5教科）
+            ctx.textAlign = 'left';
+            const listX = cardX + 290;
+            if (data.sortedEntries.length === 0) {
+                ctx.fillStyle = '#64748b';
+                ctx.font = 'bold 30px "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif';
+                ctx.fillText('まだ学習記録がありません', listX, centerY + 10);
+            } else {
+                const topItems = data.sortedEntries.slice(0, 5);
+                const rowGap = 46;
+                const startY = cardY + 62;
+                topItems.forEach((entry, idx) => {
+                    const y = startY + idx * rowGap;
+                    const percent = Math.round((entry.minutes / data.totalMinutes) * 100);
+
+                    ctx.fillStyle = entry.color;
+                    ctx.beginPath();
+                    ctx.arc(listX, y - 10, 11, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#0f172a';
+                    ctx.font = 'bold 26px "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif';
+                    ctx.fillText(entry.name.slice(0, 12), listX + 26, y);
+
+                    ctx.fillStyle = '#4f46e5';
+                    ctx.textAlign = 'right';
+                    ctx.font = 'bold 26px "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif';
+                    ctx.fillText(`${formatDurationMinutes(entry.minutes)} (${percent}%)`, cardX + cardW - 44, y);
+                    ctx.textAlign = 'left';
+                });
+            }
+
+            // フッター日付
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+            ctx.font = '24px "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif';
+            ctx.textAlign = 'right';
+            ctx.fillText(`#きろくラボ #勉強記録  ${getTodayStr(0)}`, width - 64, height - 22);
+        }
+
+        function updateShareModalUI() {
+            const data = buildShareContent(currentSharePeriod);
+            const textAreaEl = safeGetEl('share-text-area');
+            if (textAreaEl) textAreaEl.value = data.text;
+            drawShareCardCanvas(data);
+
+            document.querySelectorAll('.share-period-btn').forEach((btn) => {
+                const isActive = btn.dataset.sharePeriod === currentSharePeriod;
+                btn.className = isActive
+                    ? 'share-period-btn flex-1 py-1.5 rounded-lg text-xs font-semibold bg-white text-indigo-600 shadow-sm transition'
+                    : 'share-period-btn flex-1 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+            });
+        }
+
+        // --- タイマー制御 ---
+
+        function updateTimerUI() {
+            const displayEl = safeGetEl('timer-display');
+            const badgeEl = safeGetEl('timer-status-badge');
+            const startBtn = safeGetEl('timer-start-btn');
+            const pauseBtn = safeGetEl('timer-pause-btn');
+
+            if (displayEl) {
+                displayEl.textContent = formatSecondsHMS(timerElapsedSeconds);
+            }
+            if (badgeEl) {
+                if (timerIsRunning) {
+                    badgeEl.textContent = '計測中';
+                    badgeEl.className = 'text-xs px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700 font-medium';
+                } else if (timerElapsedSeconds > 0) {
+                    badgeEl.textContent = '一時停止中';
+                    badgeEl.className = 'text-xs px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-700 font-medium';
+                } else {
+                    badgeEl.textContent = '待機中';
+                    badgeEl.className = 'text-xs px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 font-medium';
+                }
+            }
+            if (startBtn) startBtn.disabled = timerIsRunning;
+            if (pauseBtn) pauseBtn.disabled = !timerIsRunning;
+        }
+
+        function startTimer() {
+            if (timerIsRunning) return;
+            timerIsRunning = true;
+            timerLastTickMs = Date.now();
+            updateTimerUI();
+
+            timerInterval = setInterval(() => {
+                const now = Date.now();
+                const deltaSec = Math.floor((now - timerLastTickMs) / 1000);
+                if (deltaSec >= 1) {
+                    timerElapsedSeconds += deltaSec;
+                    timerLastTickMs += deltaSec * 1000;
+                    updateTimerUI();
+                }
+            }, 250);
+        }
+
+        function pauseTimer() {
+            if (!timerIsRunning) return;
+            const now = Date.now();
+            if (timerLastTickMs) {
+                timerElapsedSeconds += Math.floor((now - timerLastTickMs) / 1000);
+            }
+            timerIsRunning = false;
+            timerLastTickMs = null;
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+            updateTimerUI();
+        }
+
+        function resetTimer() {
+            pauseTimer();
+            timerElapsedSeconds = 0;
+            updateTimerUI();
+        }
+
+        function saveTimerLog() {
+            if (timerIsRunning) {
+                pauseTimer();
+            }
+
+            const minutes = Math.max(1, Math.round(timerElapsedSeconds / 60));
+            if (timerElapsedSeconds < 1) {
+                showToast('1秒以上計測してから保存してください', 'error');
+                return;
+            }
+
+            const subjectId = safeGetEl('timer-subject')?.value || '';
+            if (!subjectId) {
+                showToast('記録を保存する教科を選択してください', 'error');
+                return;
+            }
+
+            const materialId = safeGetEl('timer-material')?.value || '';
+            const memo = (safeGetEl('timer-memo')?.value || '').trim();
+
+            logs.push({
+                id: generateId('log'),
+                date: getTodayStr(0),
+                subjectId,
+                materialId,
+                minutes,
+                memo,
+                createdAt: new Date().toISOString()
+            });
+
+            saveData();
+            if (safeGetEl('timer-memo')) safeGetEl('timer-memo').value = '';
+            resetTimer();
+            refreshAll();
+            showToast(`${formatDurationMinutes(minutes)} の学習記録を保存しました`, 'success');
+        }
+
+        // --- イベントリスナー設定 ---
+
+        function setupEventListeners() {
+            // ナビゲーションタブ
+            document.querySelectorAll('.nav-btn').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    switchMainTab(btn.dataset.navTab);
+                });
+            });
+
+            // 教科連動で教材セレクト更新
+            ['timer-subject', 'manual-subject', 'filter-subject', 'plan-subject'].forEach((id) => {
+                const el = safeGetEl(id);
+                if (el) {
+                    el.addEventListener('change', () => {
+                        populateMaterialSelects();
+                        if (id === 'filter-subject') renderLogs();
+                    });
+                }
+            });
+
+            safeGetEl('plan-filter-status')?.addEventListener('change', renderPlans);
+
+            // カレンダー操作
+            safeGetEl('cal-prev-btn')?.addEventListener('click', () => {
+                calendarMonth -= 1;
+                if (calendarMonth < 0) {
+                    calendarMonth = 11;
+                    calendarYear -= 1;
+                }
+                renderCalendar();
+            });
+            safeGetEl('cal-next-btn')?.addEventListener('click', () => {
+                calendarMonth += 1;
+                if (calendarMonth > 11) {
+                    calendarMonth = 0;
+                    calendarYear += 1;
+                }
+                renderCalendar();
+            });
+            safeGetEl('cal-today-btn')?.addEventListener('click', () => {
+                const now = new Date();
+                calendarYear = now.getFullYear();
+                calendarMonth = now.getMonth();
+                selectedCalendarDate = getTodayStr(0);
+                if (safeGetEl('plan-date')) safeGetEl('plan-date').value = selectedCalendarDate;
+                renderPlans();
+            });
+            safeGetEl('clear-date-filter-btn')?.addEventListener('click', () => {
+                selectedCalendarDate = '';
+                renderPlans();
+            });
+
+            // 予定追加フォーム
+            safeGetEl('plan-form')?.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const date = safeGetEl('plan-date')?.value || getTodayStr(0);
+                const subjectId = safeGetEl('plan-subject')?.value || '';
+                const materialId = safeGetEl('plan-material')?.value || '';
+                const minutes = Math.max(1, Number(safeGetEl('plan-minutes')?.value) || 30);
+                const memo = (safeGetEl('plan-memo')?.value || '').trim();
+
+                if (!subjectId) {
+                    showToast('教科を選択してください', 'error');
+                    return;
+                }
+
+                plans.push({
+                    id: generateId('plan'),
+                    date,
+                    subjectId,
+                    materialId,
+                    minutes,
+                    memo,
+                    done: false,
+                    logged: false
+                });
+
+                if (safeGetEl('plan-memo')) safeGetEl('plan-memo').value = '';
+                saveData();
+                refreshAll();
+                showToast('学習予定を追加しました', 'success');
+            });
+
+            const filterMatEl = safeGetEl('filter-material');
+            if (filterMatEl) {
+                filterMatEl.addEventListener('change', renderLogs);
+            }
+
+            // タイマー操作
+            safeGetEl('timer-start-btn')?.addEventListener('click', startTimer);
+            safeGetEl('timer-pause-btn')?.addEventListener('click', pauseTimer);
+            safeGetEl('timer-save-btn')?.addEventListener('click', saveTimerLog);
+            safeGetEl('timer-reset-btn')?.addEventListener('click', resetTimer);
+
+            // 手動記録送信
+            safeGetEl('manual-log-form')?.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const date = safeGetEl('manual-date')?.value || getTodayStr(0);
+                const subjectId = safeGetEl('manual-subject')?.value || '';
+                const materialId = safeGetEl('manual-material')?.value || '';
+                const hours = Math.max(0, Number(safeGetEl('manual-hours')?.value) || 0);
+                const mins = Math.max(0, Number(safeGetEl('manual-minutes')?.value) || 0);
+                const memo = (safeGetEl('manual-memo')?.value || '').trim();
+                const totalMinutes = hours * 60 + mins;
+
+                if (!subjectId) {
+                    showToast('教科を選択してください', 'error');
+                    return;
+                }
+                if (totalMinutes <= 0) {
+                    showToast('1分以上の学習時間を入力してください', 'error');
+                    return;
+                }
+
+                logs.push({
+                    id: generateId('log'),
+                    date,
+                    subjectId,
+                    materialId,
+                    minutes: totalMinutes,
+                    memo,
+                    createdAt: new Date().toISOString()
+                });
+
+                saveData();
+                if (safeGetEl('manual-memo')) safeGetEl('manual-memo').value = '';
+                refreshAll();
+                showToast('学習記録を追加しました', 'success');
+            });
+
+            // 教科・教材まとめて追加
+            safeGetEl('subject-material-form')?.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const nameInput = safeGetEl('subject-name');
+                const colorInput = safeGetEl('subject-color');
+                const materialInput = safeGetEl('material-name');
+
+                const name = (nameInput?.value || '').trim();
+                const color = colorInput?.value || '#4f46e5';
+                const materialName = (materialInput?.value || '').trim();
+
+                if (!name) {
+                    showToast('教科名を入力してください', 'error');
+                    return;
+                }
+
+                // 同じ教科名がすでにある場合は再利用し、なければ新規追加
+                let targetSubject = subjects.find((s) => s.name === name);
+                if (!targetSubject) {
+                    targetSubject = {
+                        id: generateId('sub'),
+                        name,
+                        color
+                    };
+                    subjects.push(targetSubject);
+                } else {
+                    targetSubject.color = color;
+                }
+
+                if (materialName) {
+                    materials.push({
+                        id: generateId('mat'),
+                        subjectId: targetSubject.id,
+                        name: materialName
+                    });
+                }
+
+                saveData();
+                if (nameInput) nameInput.value = '';
+                if (materialInput) materialInput.value = '';
+                refreshAll();
+
+                if (materialName) {
+                    showToast(`教科「${name}」と教材「${materialName}」を追加しました`, 'success');
+                } else {
+                    showToast(`教科「${name}」を追加しました`, 'success');
+                }
+            });
+
+            // 削除処理（イベント委譲）
+            document.addEventListener('click', (e) => {
+                const target = e.target instanceof Element ? e.target : null;
+                if (!target) return;
+
+                const calBtn = target.closest('[data-cal-date]');
+                if (calBtn) {
+                    const dateStr = calBtn.getAttribute('data-cal-date') || '';
+                    selectedCalendarDate = (selectedCalendarDate === dateStr) ? '' : dateStr;
+                    if (dateStr && safeGetEl('plan-date')) {
+                        safeGetEl('plan-date').value = dateStr;
+                    }
+                    renderPlans();
+                    return;
+                }
+
+                const subId = target.getAttribute('data-delete-subject');
+                if (subId) {
+                    subjects = subjects.filter((s) => s.id !== subId);
+                    materials = materials.filter((m) => m.subjectId !== subId);
+                    logs = logs.filter((l) => l.subjectId !== subId);
+                    saveData();
+                    refreshAll();
+                    showToast('教科を削除しました', 'info');
+                    return;
+                }
+
+                const matId = target.getAttribute('data-delete-material');
+                if (matId) {
+                    materials = materials.filter((m) => m.id !== matId);
+                    logs = logs.map((l) => (l.materialId === matId ? { ...l, materialId: '' } : l));
+                    saveData();
+                    refreshAll();
+                    showToast('教材を削除しました', 'info');
+                    return;
+                }
+
+                const logId = target.getAttribute('data-delete-log');
+                if (logId) {
+                    logs = logs.filter((l) => l.id !== logId);
+                    saveData();
+                    refreshAll();
+                    showToast('学習記録を削除しました', 'info');
+                    return;
+                }
+
+                const togglePlanId = target.getAttribute('data-toggle-plan');
+                if (togglePlanId) {
+                    const plan = plans.find((p) => p.id === togglePlanId);
+                    if (plan) {
+                        plan.done = !plan.done;
+                        saveData();
+                        refreshAll();
+                    }
+                    return;
+                }
+
+                const logPlanId = target.getAttribute('data-log-plan');
+                if (logPlanId) {
+                    const plan = plans.find((p) => p.id === logPlanId);
+                    if (plan && plan.subjectId) {
+                        logs.push({
+                            id: generateId('log'),
+                            date: plan.date || getTodayStr(0),
+                            subjectId: plan.subjectId,
+                            materialId: plan.materialId || '',
+                            minutes: Number(plan.minutes) || 30,
+                            memo: plan.memo || '予定から記録',
+                            createdAt: new Date().toISOString()
+                        });
+                        plan.done = true;
+                        plan.logged = true;
+                        saveData();
+                        refreshAll();
+                        showToast('学習ログに反映しました', 'success');
+                    }
+                    return;
+                }
+
+                const deletePlanId = target.getAttribute('data-delete-plan');
+                if (deletePlanId) {
+                    plans = plans.filter((p) => p.id !== deletePlanId);
+                    saveData();
+                    refreshAll();
+                    showToast('予定を削除しました', 'info');
+                    return;
+                }
+            });
+
+            // 全消去ボタン
+            safeGetEl('clear-all-btn')?.addEventListener('click', () => {
+                subjects = [];
+                materials = [];
+                logs = [];
+                plans = [];
+                saveData();
+                refreshAll();
+                showToast('すべてのデータを消去しました', 'info');
+            });
+
+            // アカウントモーダル開閉
+            const accountModal = safeGetEl('account-modal');
+            safeGetEl('open-account-modal-btn')?.addEventListener('click', () => {
+                updateAccountUI();
+                accountModal?.classList.remove('hidden');
+                accountModal?.classList.add('flex');
+            });
+            safeGetEl('close-account-modal-btn')?.addEventListener('click', () => {
+                accountModal?.classList.add('hidden');
+                accountModal?.classList.remove('flex');
+            });
+
+            // Googleログイン
+            safeGetEl('google-login-btn')?.addEventListener('click', async () => {
+                if (!auth) {
+                    showToast('クラウド認証が準備できていません', 'error');
+                    return;
+                }
+                try {
+                    const provider = new GoogleAuthProvider();
+                    const result = await signInWithPopup(auth, provider);
+                    cloudUser = result.user;
+                    currentAccountId = `google_${cloudUser.uid}`;
+                    currentPasswordHash = '';
+                    localStorage.setItem(STORAGE_KEYS.ACCOUNT_ID, currentAccountId);
+                    updateAccountUI();
+                    subscribeCloudData();
+                    showToast('Googleアカウントでログインしました！', 'success');
+                } catch (err) {
+                    console.error('Googleログインエラー:', err);
+                    showToast('Googleログインに失敗しました', 'error');
+                }
+            });
+
+            // Googleログアウト
+            safeGetEl('google-logout-btn')?.addEventListener('click', async () => {
+                if (!auth) return;
+                try {
+                    await signOut(auth);
+                    showToast('ログアウトしました', 'info');
+                } catch (err) {
+                    console.error('ログアウトエラー:', err);
+                    showToast('ログアウトに失敗しました', 'error');
+                }
+            });
+
+            // アカウントID＆パスワードでログイン／新規作成
+            safeGetEl('switch-account-form')?.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const nextId = (safeGetEl('account-id-input')?.value || '').trim().replace(/[\/\s]+/g, '-');
+                const password = safeGetEl('account-password-input')?.value || '';
+                if (!nextId) {
+                    showToast('アカウントIDを入力してください', 'error');
+                    return;
+                }
+                if (password.length < 4) {
+                    showToast('パスワードは4文字以上で入力してください', 'error');
+                    return;
+                }
+
+                const nextHash = await hashPassword(password);
+
+                // クラウド上の既存アカウントとパスワードを照合
+                if (cloudUser && db) {
+                    try {
+                        const targetRef = doc(db, 'artifacts', appId, 'public', 'data', 'kiroku_accounts', nextId);
+                        const snap = await getDoc(targetRef);
+                        if (snap.exists()) {
+                            const data = snap.data() || {};
+                            if (data.passwordHash && data.passwordHash !== nextHash) {
+                                showToast('パスワードが違います', 'error');
+                                return;
+                            }
+                        }
+                    } catch (err) {
+                        console.error('アカウント確認エラー:', err);
+                        showToast('アカウントの確認に失敗しました', 'error');
+                        return;
+                    }
+                }
+
+                currentAccountId = nextId;
+                currentPasswordHash = nextHash;
+                localStorage.setItem(STORAGE_KEYS.ACCOUNT_ID, currentAccountId);
+                if (safeGetEl('account-password-input')) safeGetEl('account-password-input').value = '';
+                updateAccountUI();
+                subscribeCloudData();
+                showToast(`アカウント「${currentAccountId}」でログインしました`, 'success');
+            });
+
+            // アカウントIDコピー（iFrame対応）
+            safeGetEl('copy-account-id-btn')?.addEventListener('click', () => {
+                const tempInput = document.createElement('input');
+                tempInput.value = currentAccountId || '';
+                document.body.appendChild(tempInput);
+                tempInput.select();
+                try {
+                    document.execCommand('copy');
+                    showToast('アカウントIDをコピーしました', 'success');
+                } catch (err) {
+                    showToast('コピーに失敗しました', 'error');
+                }
+                tempInput.remove();
+            });
+
+            // SNSシェアモーダル開閉・操作
+            const shareModal = safeGetEl('share-modal');
+            const sharePickerGuide = safeGetEl('share-picker-guide');
+            const isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+            const applyInstagramVisibility = () => {
+                safeGetEl('share-ig-btn')?.classList.toggle('hidden', !isMobileDevice);
+                safeGetEl('guide-open-ig-btn')?.classList.toggle('hidden', !isMobileDevice);
+            };
+            applyInstagramVisibility();
+
+            safeGetEl('open-share-modal-btn')?.addEventListener('click', () => {
+                sharePickerGuide?.classList.add('hidden');
+                applyInstagramVisibility();
+                updateShareModalUI();
+                shareModal?.classList.remove('hidden');
+                shareModal?.classList.add('flex');
+            });
+            safeGetEl('close-share-modal-btn')?.addEventListener('click', () => {
+                shareModal?.classList.add('hidden');
+                shareModal?.classList.remove('flex');
+            });
+            document.querySelectorAll('.share-period-btn').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    currentSharePeriod = btn.dataset.sharePeriod || 'today';
+                    updateShareModalUI();
+                });
+            });
+
+            const copyShareText = (text) => {
+                const temp = document.createElement('textarea');
+                temp.value = text;
+                document.body.appendChild(temp);
+                temp.select();
+                try {
+                    document.execCommand('copy');
+                } catch (err) {
+                    console.error('コピー失敗:', err);
+                }
+                temp.remove();
+            };
+
+            const shareImageWithFallback = (fallbackUrl, fallbackMessage) => {
+                const text = safeGetEl('share-text-area')?.value || '';
+                const canvas = safeGetEl('share-card-canvas');
+                copyShareText(text);
+
+                if (canvas) {
+                    canvas.toBlob(async (blob) => {
+                        if (blob) {
+                            const file = new File([blob], `kiroku-labo-${currentSharePeriod}.png`, { type: 'image/png' });
+                            if (isMobileDevice && navigator.canShare && navigator.canShare({ files: [file] })) {
+                                try {
+                                    await navigator.share({ title: 'きろくラボ', text, files: [file] });
+                                    return;
+                                } catch (err) {
+                                    if (err && err.name === 'AbortError') return;
+                                }
+                            }
+                            const link = document.createElement('a');
+                            link.download = `kiroku-labo-${currentSharePeriod}-${getTodayStr(0)}.png`;
+                            link.href = canvas.toDataURL('image/png');
+                            link.click();
+                            sharePickerGuide?.classList.remove('hidden');
+                        }
+                        if (fallbackUrl) {
+                            window.open(fallbackUrl, '_blank', 'noopener,noreferrer');
+                        }
+                        showToast(fallbackMessage, 'success');
+                    }, 'image/png');
+                    return;
+                }
+
+                if (fallbackUrl) {
+                    window.open(fallbackUrl, '_blank', 'noopener,noreferrer');
+                }
+                showToast('本文をコピーしました。画像と一緒に投稿してね！', 'success');
+            };
+
+            const openXShare = () => {
+                const text = safeGetEl('share-text-area')?.value || '';
+                shareImageWithFallback(
+                    `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`,
+                    '画像を保存しました！Xで画像を添付して投稿してね'
+                );
+            };
+            const openIgShare = () => {
+                shareImageWithFallback(
+                    'https://www.instagram.com/',
+                    '画像を保存・本文をコピーしました。インスタで選択して投稿してね！'
+                );
+            };
+            const openLineShare = () => {
+                const text = safeGetEl('share-text-area')?.value || '';
+                shareImageWithFallback(
+                    `https://line.me/R/msg/text/?${encodeURIComponent(text)}`,
+                    '画像を保存しました！LINEで画像と一緒に送ってね'
+                );
+            };
+
+            safeGetEl('share-x-btn')?.addEventListener('click', openXShare);
+            safeGetEl('share-ig-btn')?.addEventListener('click', openIgShare);
+            safeGetEl('share-line-btn')?.addEventListener('click', openLineShare);
+            safeGetEl('guide-open-x-btn')?.addEventListener('click', openXShare);
+            safeGetEl('guide-open-ig-btn')?.addEventListener('click', openIgShare);
+            safeGetEl('guide-open-line-btn')?.addEventListener('click', openLineShare);
+
+            safeGetEl('share-copy-btn')?.addEventListener('click', () => {
+                const text = safeGetEl('share-text-area')?.value || '';
+                const temp = document.createElement('textarea');
+                temp.value = text;
+                document.body.appendChild(temp);
+                temp.select();
+                try {
+                    document.execCommand('copy');
+                    showToast('投稿テキストをコピーしました！', 'success');
+                } catch (err) {
+                    showToast('コピーに失敗しました', 'error');
+                }
+                temp.remove();
+            });
+            safeGetEl('share-download-img-btn')?.addEventListener('click', () => {
+                const canvas = safeGetEl('share-card-canvas');
+                if (!canvas) return;
+                const link = document.createElement('a');
+                link.download = `kiroku-labo-${currentSharePeriod}-${getTodayStr(0)}.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+                sharePickerGuide?.classList.remove('hidden');
+                showToast('グラフ付き画像を保存しました！共有先を選んでね', 'success');
+            });
+            safeGetEl('share-native-img-btn')?.addEventListener('click', () => {
+                const canvas = safeGetEl('share-card-canvas');
+                const text = safeGetEl('share-text-area')?.value || '';
+                if (!canvas) return;
+                canvas.toBlob(async (blob) => {
+                    if (!blob) {
+                        showToast('画像の生成に失敗しました', 'error');
+                        return;
+                    }
+                    const file = new File([blob], `kiroku-labo-${currentSharePeriod}.png`, { type: 'image/png' });
+                    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                        try {
+                            await navigator.share({ title: 'きろくラボ', text, files: [file] });
+                        } catch (err) {
+                            if (err && err.name !== 'AbortError') {
+                                showToast('共有に失敗しました', 'error');
+                            }
+                        }
+                    } else {
+                        const link = document.createElement('a');
+                        link.download = `kiroku-labo-${currentSharePeriod}-${getTodayStr(0)}.png`;
+                        link.href = canvas.toDataURL('image/png');
+                        link.click();
+                        sharePickerGuide?.classList.remove('hidden');
+                        showToast('画像を保存しました！下のボタンからSNSを選んでね', 'info');
+                    }
+                }, 'image/png');
+            });
+        }
+
+        // --- アプリケーション初期化 ---
+        window.addEventListener('DOMContentLoaded', () => {
+            try {
+                const manualDateEl = safeGetEl('manual-date');
+                if (manualDateEl) {
+                    manualDateEl.value = getTodayStr(0);
+                }
+                const planDateEl = safeGetEl('plan-date');
+                if (planDateEl) {
+                    planDateEl.value = getTodayStr(0);
+                }
+
+                loadLocalData();
+                currentAccountId = localStorage.getItem(STORAGE_KEYS.ACCOUNT_ID) || '';
+                setupEventListeners();
+                updateTimerUI();
+                updateAccountUI();
+                refreshAll();
+                initCloudAuth();
+            } catch (e) {
+                console.error('きろくラボ初期化エラー:', e);
+                showToast('画面の初期化中にエラーが発生しました', 'error');
+            }
+        });
+    </script>
+</body>
+</html>
